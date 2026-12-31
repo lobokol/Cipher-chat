@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CipherChat</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    background:#0f1117;color:#e6e8ee;height:100vh;overflow:hidden}
+  #authScreen{height:100vh;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 30% 20%,#1b2030,#0f1117 70%)}
+  .auth-card{width:360px;max-width:92%;background:#171a22;border:1px solid #232733;
+    border-radius:20px;padding:32px 28px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .auth-logo{width:56px;height:56px;border-radius:16px;margin:0 auto 16px;
+    background:linear-gradient(135deg,#4f8cff,#8b5cf6);display:flex;align-items:center;
+    justify-content:center;font-size:26px}
+  .auth-card h1{font-size:20px;text-align:center;margin-bottom:6px}
+  .auth-card p.sub{font-size:13px;color:#8b91a3;text-align:center;margin-bottom:24px}
+  .auth-card input{width:100%;background:#232838;border:1px solid #2d3342;outline:none;
+    padding:14px 16px;border-radius:12px;color:#e6e8ee;font-size:15px;margin-bottom:12px}
+  .auth-card input:focus{border-color:#4f8cff}
+  .auth-card button{width:100%;padding:14px;border:none;border-radius:12px;
+    background:linear-gradient(135deg,#4f8cff,#8b5cf6);color:#fff;font-size:15px;
+    font-weight:600;cursor:pointer}
+  .auth-card .msg{font-size:13px;text-align:center;margin-top:12px;color:#f87171;min-height:18px}
+  .auth-card .hint{font-size:12px;color:#6b7280;text-align:center;margin-top:10px}
+  .code-display{background:#232838;border:1px dashed #4f8cff;border-radius:12px;
+    padding:14px;text-align:center;font-size:28px;letter-spacing:8px;font-weight:700;
+    color:#4f8cff;margin-bottom:12px}
+  .step{display:none}.step.active{display:block}
+  #app{display:none;height:100vh}#app.active{display:flex}
+  .sidebar{width:320px;background:#171a22;border-right:1px solid #232733;
+    display:flex;flex-direction:column;flex-shrink:0}
+  .sidebar-header{padding:16px 20px;border-bottom:1px solid #232733;display:flex;
+    align-items:center;justify-content:space-between}
+  .sidebar-header .me{display:flex;align-items:center;gap:10px}
+  .avatar{width:36px;height:36px;border-radius:50%;
+    background:linear-gradient(135deg,#4f8cff,#8b5cf6);display:flex;align-items:center;
+    justify-content:center;font-size:15px;font-weight:700}
+  .phone{font-size:13px;color:#8b91a3}
+  .logout{background:none;border:1px solid #2d3342;color:#8b91a3;padding:6px 10px;
+    border-radius:8px;font-size:12px;cursor:pointer}
+  .chat-list{flex:1;overflow-y:auto}
+  .chat-item{padding:14px 20px;display:flex;gap:12px;cursor:pointer;
+    border-bottom:1px solid #1c1f28}
+  .chat-item.active{background:#232838}
+  .avatar-circle{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;
+    justify-content:center;font-weight:700;font-size:18px;color:#fff;flex-shrink:0}
+  .chat-info{flex:1;min-width:0}
+  .chat-name{font-weight:600;font-size:15px;margin-bottom:4px}
+  .chat-preview{font-size:13px;color:#8b91a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chat-window{flex:1;display:flex;flex-direction:column}
+  .chat-header{padding:16px 24px;border-bottom:1px solid #232733;display:flex;
+    align-items:center;gap:12px;background:#171a22}
+  .chat-header .avatar-circle{width:40px;height:40px;font-size:16px}
+  .chat-header .name{font-weight:600;font-size:16px}
+  .chat-header .status{font-size:12px;color:#4ade80}
+  .back-btn{display:none;background:none;border:none;color:#e6e8ee;font-size:22px;cursor:pointer}
+  .messages{flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:12px}
+  .message{max-width:65%;padding:10px 14px;border-radius:16px;font-size:14px;
+    line-height:1.45;word-wrap:break-word}
+  .message.incoming{background:#232838;align-self:flex-start;border-bottom-left-radius:4px}
+  .message.outgoing{background:linear-gradient(135deg,#4f8cff,#6b5cf6);
+    align-self:flex-end;border-bottom-right-radius:4px;color:#fff}
+  .message .time{font-size:10px;opacity:.6;margin-top:4px;display:block;text-align:right}
+  .input-area{padding:16px 24px;border-top:1px solid #232733;background:#171a22;
+    display:flex;gap:10px;align-items:center}
+  .input-area input{flex:1;background:#232838;border:none;outline:none;padding:12px 18px;
+    border-radius:24px;color:#e6e8ee;font-size:14px}
+  .send-btn{width:46px;height:46px;border-radius:50%;border:none;
+    background:linear-gradient(135deg,#4f8cff,#8b5cf6);color:#fff;font-size:18px;cursor:pointer}
+  @media(max-width:700px){.sidebar{width:100%;position:absolute;z-index:10;height:100%}
+    .sidebar.hidden{display:none}.back-btn{display:block}}
+</style>
+</head>
+<body>
+<div id="authScreen">
+  <div class="auth-card">
+    <div class="auth-logo">🔐</div>
+    <h1>CipherChat</h1>
+    <p class="sub">Защищённый мессенджер</p>
+    <div class="step active" id="stepPhone">
+      <input type="tel" id="phoneInput" placeholder="+7 999 123-45-67">
+      <button id="sendCodeBtn">Получить код</button>
+      <div class="hint">Демо-режим: код покажется на экране</div>
+    </div>
+    <div class="step" id="stepCode">
+      <div class="code-display" id="codeDisplay">------</div>
+      <input type="text" id="codeInput" placeholder="Введите 6-значный код" maxlength="6" inputmode="numeric">
+      <button id="verifyBtn">Войти</button>
+      <div class="hint" id="codeHint"></div>
+    </div>
+    <div class="msg" id="authMsg"></div>
+  </div>
+</div>
+
+<div id="app">
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="me">
+        <div class="avatar" id="myAvatar">?</div>
+        <div>
+          <div class="chat-name" id="myName">Вы</div>
+          <div class="phone" id="myPhone">—</div>
+        </div>
+      </div>
+      <button class="logout" id="logoutBtn">Выйти</button>
+    </div>
+    <div class="chat-list" id="chatList"></div>
+  </div>
+  <div class="chat-window">
+    <div class="chat-header">
+      <button class="back-btn" id="backBtn">←</button>
+      <div class="avatar-circle" id="headerAvatar">А</div>
+      <div>
+        <div class="name" id="headerName">Анна</div>
+        <div class="status">🔒 сквозное шифрование</div>
+      </div>
+    </div>
+    <div class="messages" id="messages"></div>
+    <div class="input-area">
+      <input type="text" id="msgInput" placeholder="Зашифрованное сообщение..." autocomplete="off">
+      <button class="send-btn" id="sendBtn">➤</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SALT = "cipherchat-salt-v1";
+async function deriveKey(secret){
+  const enc = new TextEncoder();
+  const km = await crypto.subtle.importKey("raw", enc.encode(secret), {name:"PBKDF2"}, false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2", salt:enc.encode(SALT), iterations:100000, hash:"SHA-256"},
+    km, {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]);
+}
+async function encryptText(text, key){
+  const enc = new TextEncoder();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, enc.encode(text));
+  const out = new Uint8Array(iv.length + cipher.byteLength);
+  out.set(iv,0); out.set(new Uint8Array(cipher), iv.length);
+  return btoa(String.fromCharCode(...out));
+}
+async function decryptText(b64, key){
+  try{
+    const data = Uint8Array.from(atob(b64), c=>c.charCodeAt(0));
+    const iv = data.slice(0,12), cipher = data.slice(12);
+    const plain = await crypto.subtle.decrypt({name:"AES-GCM", iv}, key, cipher);
+    return new TextDecoder().decode(plain);
+  }catch{ return "⚠ Не удалось расшифровать"; }
+}
+
+let session = null, aesKey = null, activeChat = null, chats = [];
+const STORAGE = "cipherchat_v1";
+function saveAll(){
+  if(!session) return;
+  localStorage.setItem(STORAGE+":"+session.phone, JSON.stringify({
+    chats: chats.map(c=>({id:c.id,name:c.name,color:c.color,letter:c.letter,messages:c.messages}))
+  }));
+}
+function loadAll(){
+  const raw = localStorage.getItem(STORAGE+":"+session.phone);
+  if(!raw) return false;
+  try{ chats = JSON.parse(raw).chats || []; return true; }catch{ return false; }
+}
+
+let pendingPhone = "", pendingCode = "";
+const phoneStep = document.getElementById("stepPhone");
+const codeStep  = document.getElementById("stepCode");
+const authMsg   = document.getElementById("authMsg");
+
+document.getElementById("sendCodeBtn").onclick = ()=>{
+  const phone = document.getElementById("phoneInput").value.trim();
+  if(!/^\+?[\d\s()-]{7,}$/.test(phone)){ authMsg.textContent="Введите корректный номер"; return; }
+  pendingPhone = phone.replace(/[\s()-]/g,"");
+  pendingCode = String(Math.floor(100000 + Math.random()*900000));
+  document.getElementById("codeDisplay").textContent = pendingCode;
+  document.getElementById("codeHint").textContent = "Демо: код показан выше";
+  authMsg.textContent = "";
+  phoneStep.classList.remove("active");
+  codeStep.classList.add("active");
+  document.getElementById("codeInput").focus();
+};
+
+document.getElementById("verifyBtn").onclick = async ()=>{
+  const entered = document.getElementById("codeInput").value.trim();
+  if(entered !== pendingCode){ authMsg.textContent="Неверный код"; return; }
+  session = { phone: pendingPhone };
+  aesKey = await deriveKey(pendingPhone);
+  if(!loadAll()) chats = await seedChats();
+  saveAll();
+  showApp();
+};
+
+async function seedChats(){
+  const base = [
+    {id:1,name:"Анна",color:"#f472b6",letter:"А",
+      msgs:[["Привет! Как дела?",false,"10:02"],["Всё отлично 😊",true,"10:03"]]},
+    {id:2,name:"Команда",color:"#4ade80",letter:"К",
+      msgs:[["Совещание в 15:00",false,"09:30"]]},
+    {id:3,name:"Максим",color:"#60a5fa",letter:"М",
+      msgs:[["Скинь файлы, пожалуйста",false,"Вчера"]]}
+  ];
+  const result = [];
+  for(const c of base){
+    const msgs = [];
+    for(const [text,out,time] of c.msgs) msgs.push({enc: await encryptText(text, aesKey), out, time});
+    result.push({id:c.id,name:c.name,color:c.color,letter:c.letter,messages:msgs});
+  }
+  return result;
+}
+
+function showApp(){
+  document.getElementById("authScreen").style.display = "none";
+  document.getElementById("app").classList.add("active");
+  document.getElementById("myPhone").textContent = session.phone;
+  document.getElementById("myAvatar").textContent = session.phone.slice(-2);
+  renderChatList();
+  if(chats.length) openChat(chats[0]);
+}
+
+function renderChatList(){
+  const list = document.getElementById("chatList");
+  list.innerHTML = "";
+  chats.forEach(chat=>{
+    const last = chat.messages[chat.messages.length-1];
+    const div = document.createElement("div");
+    div.className = "chat-item" + (activeChat && chat.id===activeChat.id ? " active" : "");
+    div.innerHTML = `
+      <div class="avatar-circle" style="background:${chat.color}">${chat.letter}</div>
+      <div class="chat-info">
+        <div class="chat-name">${chat.name}</div>
+        <div class="chat-preview" data-preview="${chat.id}">🔒 …</div>
+      </div>`;
+    div.onclick = ()=>openChat(chat);
+    list.appendChild(div);
+    if(last) decryptText(last.enc, aesKey).then(t=>{
+      const el = div.querySelector(`[data-preview="${chat.id}"]`);
+      if(el) el.textContent = t;
+    });
+  });
+}
+
+function openChat(chat){
+  activeChat = chat;
+  document.getElementById("headerName").textContent = chat.name;
+  const av = document.getElementById("headerAvatar");
+  av.textContent = chat.letter; av.style.background = chat.color;
+  renderMessages();
+  renderChatList();
+  document.getElementById("sidebar").classList.add("hidden");
+}
+
+async function renderMessages(){
+  const box = document.getElementById("messages");
+  box.innerHTML = "";
+  for(const m of activeChat.messages){
+    const text = await decryptText(m.enc, aesKey);
+    const div = document.createElement("div");
+    div.className = "message " + (m.out ? "outgoing" : "incoming");
+    div.innerHTML = `${text}<span class="time">${m.time} 🔒</span>`;
+    box.appendChild(div);
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+async function sendMessage(){
+  const input = document.getElementById("msgInput");
+  const text = input.value.trim();
+  if(!text || !activeChat) return;
+  const now = new Date();
+  const time = now.getHours().toString().padStart(2,"0") + ":" + now.getMinutes().toString().padStart(2,"0");
+  const enc = await encryptText(text, aesKey);
+  activeChat.messages.push({enc, out:true, time});
+  input.value = "";
+  await renderMessages();
+  renderChatList();
+  saveAll();
+
+  setTimeout(async ()=>{
+    const replies = ["Понял тебя 👍","Хорошо, договорились!","Сейчас посмотрю.","Интересная мысль!"];
+    const reply = replies[Math.floor(Math.random()*replies.length)];
+    const encReply = await encryptText(reply, aesKey);
+    activeChat.messages.push({enc:encReply, out:false, time});
+    await renderMessages();
+    renderChatList();
+    saveAll();
+  }, 1000 + Math.random()*800);
+}
+
+document.getElementById("sendBtn").onclick = sendMessage;
+document.getElementById("msgInput").addEventListener("keydown", e=>{
+  if(e.key === "Enter") sendMessage();
+});
+document.getElementById("backBtn").onclick = ()=>{
+  document.getElementById("sidebar").classList.remove("hidden");
+};
+document.getElementById("logoutBtn").onclick = ()=>{
+  localStorage.removeItem(STORAGE+":"+session.phone);
+  location.reload();
+};
+</script>
+</body>
+</html>
